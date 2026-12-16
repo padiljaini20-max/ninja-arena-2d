@@ -1,0 +1,698 @@
+2<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+  <meta name="theme-color" content="#111827" />
+  <title>Ninja Arena 2D</title>
+
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      padding: 18px;
+      display: grid;
+      place-items: center;
+      color: #f8fafc;
+      background: radial-gradient(ellipse at top, #29344f, #10131e 75%);
+      font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    }
+
+    .game {
+      width: min(100%, 960px);
+    }
+
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: clamp(1.3rem, 5vw, 2rem);
+    }
+
+    .subtitle {
+      margin: 4px 0 0;
+      color: #b6c1d9;
+      font-size: 0.9rem;
+    }
+
+    button {
+      font: inherit;
+    }
+
+    #restart {
+      border: 1px solid #66728d;
+      border-radius: 10px;
+      padding: 9px 13px;
+      color: #fff;
+      background: #273149;
+      cursor: pointer;
+    }
+
+    .arena {
+      overflow: hidden;
+      border: 1px solid #66728d;
+      border-radius: 16px;
+      background: #171d2d;
+      box-shadow: 0 18px 55px #0008;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      background: #1b2540;
+    }
+
+    .hud {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+      padding: 12px;
+      background: #171d2d;
+    }
+
+    .player-info:last-child {
+      text-align: right;
+    }
+
+    .player-label {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 6px;
+      font-size: 0.85rem;
+      font-weight: 700;
+    }
+
+    .player-info:last-child .player-label {
+      flex-direction: row-reverse;
+    }
+
+    .health-bar {
+      height: 12px;
+      overflow: hidden;
+      border: 1px solid #ffffff24;
+      border-radius: 999px;
+      background: #090c14;
+    }
+
+    .health-fill {
+      width: 100%;
+      height: 100%;
+      border-radius: inherit;
+      transition: width 0.12s linear;
+    }
+
+    #health1 {
+      background: linear-gradient(90deg, #32d49a, #a5f06e);
+    }
+
+    #health2 {
+      background: linear-gradient(90deg, #ffb84d, #ff6176);
+    }
+
+    .touch-controls {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      margin-top: 14px;
+      touch-action: none;
+      user-select: none;
+    }
+
+    .control-group {
+      display: flex;
+      gap: 6px;
+    }
+
+    .control {
+      width: clamp(42px, 11vw, 64px);
+      height: clamp(48px, 12vw, 60px);
+      border: 1px solid #687490;
+      border-radius: 12px;
+      color: #fff;
+      background: #273149eF;
+      box-shadow: 0 4px 0 #111625;
+      font-weight: 700;
+      touch-action: none;
+      user-select: none;
+    }
+
+    .control.jump {
+      background: #483761;
+    }
+
+    .control.attack {
+      background: #66334b;
+    }
+
+    .control:active,
+    .control.pressed {
+      transform: translateY(3px);
+      background: #43516f;
+      box-shadow: 0 1px 0 #111625;
+    }
+
+    .help {
+      margin: 12px 0 0;
+      color: #aab5ce;
+      text-align: center;
+      font-size: 0.8rem;
+    }
+
+    @media (max-width: 560px) {
+      body {
+        padding: 12px 8px;
+      }
+
+      .touch-controls {
+        flex-direction: column;
+      }
+
+      .control-group {
+        justify-content: center;
+      }
+
+      .control {
+        width: min(20vw, 66px);
+      }
+
+      .help {
+        font-size: 0.74rem;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <main class="game">
+    <header>
+      <div>
+        <h1>🥷 Ninja Arena</h1>
+        <p class="subtitle">Dua ninja, satu arena. Siapa yang bertahan?</p>
+      </div>
+      <button id="restart" type="button">↻ Ulangi</button>
+    </header>
+
+    <section class="arena">
+      <canvas id="canvas" aria-label="Arena game pertarungan ninja"></canvas>
+
+      <div class="hud">
+        <div class="player-info">
+          <div class="player-label">
+            <span>NINJA MERAH</span>
+            <span id="score1">0 menang</span>
+          </div>
+          <div class="health-bar">
+            <div class="health-fill" id="health1"></div>
+          </div>
+        </div>
+
+        <div class="player-info">
+          <div class="player-label">
+            <span>NINJA BIRU</span>
+            <span id="score2">0 menang</span>
+          </div>
+          <div class="health-bar">
+            <div class="health-fill" id="health2"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <div class="touch-controls" aria-label="Kontrol sentuh">
+      <div class="control-group" aria-label="Kontrol Ninja Merah">
+        <button class="control" data-player="0" data-action="left" aria-label="Merah ke kiri">◀</button>
+        <button class="control" data-player="0" data-action="right" aria-label="Merah ke kanan">▶</button>
+        <button class="control jump" data-player="0" data-action="jump" aria-label="Merah lompat">LOMPAT</button>
+        <button class="control attack" data-player="0" data-action="attack" aria-label="Merah serang">SERANG</button>
+      </div>
+
+      <div class="control-group" aria-label="Kontrol Ninja Biru">
+        <button class="control" data-player="1" data-action="left" aria-label="Biru ke kiri">◀</button>
+        <button class="control" data-player="1" data-action="right" aria-label="Biru ke kanan">▶</button>
+        <button class="control jump" data-player="1" data-action="jump" aria-label="Biru lompat">LOMPAT</button>
+        <button class="control attack" data-player="1" data-action="attack" aria-label="Biru serang">SERANG</button>
+      </div>
+    </div>
+
+    <p class="help">
+      Keyboard: Merah A / D / W / F · Biru ← / → / ↑ / K · HP: gunakan tombol layar
+    </p>
+  </main>
+
+  <script>
+    (() => {
+      const canvas = document.querySelector("#canvas");
+      const ctx = canvas.getContext("2d");
+
+      const healthBars = [
+        document.querySelector("#health1"),
+        document.querySelector("#health2")
+      ];
+
+      const scoreLabels = [
+        document.querySelector("#score1"),
+        document.querySelector("#score2")
+      ];
+
+      const keys = new Set();
+      const touchActions = [new Set(), new Set()];
+      const scores = [0, 0];
+
+      let width = 960;
+      let height = 540;
+      let floor = 470;
+      let lastTime = 0;
+      let roundOver = false;
+      let fighters = [];
+
+      function createFighters() {
+        return [
+          {
+            x: width * 0.25,
+            y: floor - 72,
+            w: 42,
+            h: 72,
+            vx: 0,
+            vy: 0,
+            speed: 300,
+            color: "#f45168",
+            dark: "#8f203d",
+            facing: 1,
+            health: 100,
+            onGround: true,
+            attackTimer: 0,
+            attackCooldown: 0,
+            attackHit: false
+          },
+          {
+            x: width * 0.75 - 42,
+            y: floor - 72,
+            w: 42,
+            h: 72,
+            vx: 0,
+            vy: 0,
+            speed: 300,
+            color: "#5aa8ff",
+            dark: "#2452a0",
+            facing: -1,
+            health: 100,
+            onGround: true,
+            attackTimer: 0,
+            attackCooldown: 0,
+            attackHit: false
+          }
+        ];
+      }
+
+      function resizeCanvas() {
+        const rect = canvas.getBoundingClientRect();
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+        width = rect.width;
+        height = width * 9 / 16;
+
+        canvas.width = Math.round(width * dpr);
+        canvas.height = Math.round(height * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+        floor = height - 28;
+
+        if (fighters.length === 0) {
+          fighters = createFighters();
+        }
+
+        for (const fighter of fighters) {
+          fighter.x = Math.max(0, Math.min(width - fighter.w, fighter.x));
+          if (fighter.onGround) {
+            fighter.y = floor - fighter.h;
+          }
+        }
+      }
+
+      function isDown(player, action) {
+        if (touchActions[player].has(action)) return true;
+
+        if (player === 0) {
+          if (action === "left") return keys.has("a");
+          if (action === "right") return keys.has("d");
+          if (action === "jump") return keys.has("w");
+          if (action === "attack") return keys.has("f");
+        } else {
+          if (action === "left") return keys.has("arrowleft");
+          if (action === "right") return keys.has("arrowright");
+          if (action === "jump") return keys.has("arrowup");
+          if (action === "attack") return keys.has("k");
+        }
+
+        return false;
+      }
+
+      function updateHud() {
+        fighters.forEach((fighter, index) => {
+          healthBars[index].style.width = `${fighter.health}%`;
+        });
+
+        scores.forEach((score, index) => {
+          scoreLabels[index].textContent = `${score} menang`;
+        });
+      }
+
+      function resetRound() {
+        fighters = createFighters();
+        roundOver = false;
+        updateHud();
+      }
+
+      function startAttack(fighter, opponent) {
+        if (fighter.attackCooldown > 0 || roundOver) return;
+
+        fighter.attackTimer = 0.2;
+        fighter.attackCooldown = 0.48;
+        fighter.attackHit = false;
+
+        const distance = Math.abs(
+          (fighter.x + fighter.w / 2) - (opponent.x + opponent.w / 2)
+        );
+
+        const verticalDistance = Math.abs(fighter.y - opponent.y);
+        const opponentIsAhead =
+          (opponent.x - fighter.x) * fighter.facing > 0;
+
+        if (distance < 78 && verticalDistance < 62 && opponentIsAhead) {
+          opponent.health = Math.max(0, opponent.health - 12);
+          fighter.attackHit = true;
+
+          if (opponent.health <= 0) {
+            scores[fighters.indexOf(fighter)]++;
+            roundOver = true;
+          }
+        }
+      }
+
+      function update(dt) {
+        if (roundOver) return;
+
+        fighters.forEach((fighter, index) => {
+          const opponent = fighters[1 - index];
+          const left = isDown(index, "left");
+          const right = isDown(index, "right");
+
+          fighter.vx = (right ? 1 : 0) - (left ? 1 : 0);
+          fighter.x += fighter.vx * fighter.speed * dt;
+          fighter.x = Math.max(0, Math.min(width - fighter.w, fighter.x));
+
+          if (isDown(index, "jump") && fighter.onGround) {
+            fighter.vy = -690;
+            fighter.onGround = false;
+          }
+
+          if (isDown(index, "attack")) {
+            startAttack(fighter, opponent);
+          }
+
+          fighter.attackTimer = Math.max(0, fighter.attackTimer - dt);
+          fighter.attackCooldown = Math.max(0, fighter.attackCooldown - dt);
+
+          fighter.vy += 1900 * dt;
+          fighter.y += fighter.vy * dt;
+
+          if (fighter.y + fighter.h >= floor) {
+            fighter.y = floor - fighter.h;
+            fighter.vy = 0;
+            fighter.onGround = true;
+          }
+        });
+
+        fighters[0].facing =
+          fighters[0].x < fighters[1].x ? 1 : -1;
+        fighters[1].facing = -fighters[0].facing;
+
+        updateHud();
+      }
+
+      function drawBackground() {
+        const sky = ctx.createLinearGradient(0, 0, 0, height);
+        sky.addColorStop(0, "#1e2844");
+        sky.addColorStop(1, "#493d56");
+        ctx.fillStyle = sky;
+        ctx.fillRect(0, 0, width, height);
+
+        // Bulan
+        ctx.fillStyle = "#ffe8a3";
+        ctx.beginPath();
+        ctx.arc(width * 0.78, height * 0.2, height * 0.065, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Bintang
+        ctx.fillStyle = "#ffffff99";
+        for (let i = 0; i < 24; i++) {
+          const x = (i * 137 + 53) % width;
+          const y = (i * 61 + 23) % (height * 0.55);
+          ctx.fillRect(x, y, 2, 2);
+        }
+
+        // Siluet bangunan
+        ctx.fillStyle = "#171d30";
+        for (let i = 0; i < 8; i++) {
+          const x = i * width / 7 - 20;
+          const buildingWidth = width / 10;
+          const buildingHeight = height * (0.15 + ((i * 17) % 20) / 100);
+
+          ctx.fillRect(
+            x,
+            floor - buildingHeight,
+            buildingWidth,
+            buildingHeight
+          );
+
+          ctx.beginPath();
+          ctx.moveTo(x - 9, floor - buildingHeight);
+          ctx.lineTo(x + buildingWidth / 2, floor - buildingHeight - 18);
+          ctx.lineTo(x + buildingWidth + 9, floor - buildingHeight);
+          ctx.fill();
+
+          ctx.fillStyle = "#d9bb71";
+          for (let j = 0; j < 3; j++) {
+            ctx.fillRect(
+              x + 12 + j * 15,
+              floor - buildingHeight + 18,
+              4,
+              8
+            );
+          }
+          ctx.fillStyle = "#171d30";
+        }
+
+        // Lantai arena
+        ctx.fillStyle = "#25253a";
+        ctx.fillRect(0, floor, width, height - floor);
+
+        ctx.fillStyle = "#786145";
+        ctx.fillRect(0, floor, width, 5);
+
+        ctx.strokeStyle = "#ffffff12";
+        ctx.lineWidth = 1;
+
+        for (let x = 0; x < width; x += 44) {
+          ctx.beginPath();
+          ctx.moveTo(x, floor + 5);
+          ctx.lineTo(x - 24, height);
+          ctx.stroke();
+        }
+      }
+
+      function drawFighter(fighter, index) {
+        const centerX = fighter.x + fighter.w / 2;
+        const headY = fighter.y + 13;
+        const now = performance.now();
+        const run = fighter.vx
+          ? Math.sin(now / 75) * 7
+          : 0;
+
+        ctx.save();
+
+        // Bayangan
+        ctx.fillStyle = "#080a1280";
+        ctx.beginPath();
+        ctx.ellipse(centerX, floor - 2, fighter.w * 0.78, 7, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Kaki
+        ctx.strokeStyle = fighter.dark;
+        ctx.lineWidth = 10;
+        ctx.lineCap = "round";
+
+        ctx.beginPath();
+        ctx.moveTo(centerX - 5, fighter.y + 52);
+        ctx.lineTo(centerX - 7 + run, fighter.y + 68);
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.moveTo(centerX + 5, fighter.y + 52);
+        ctx.lineTo(centerX + 8 - run, fighter.y + 68);
+        ctx.stroke();
+
+        // Badan
+        ctx.fillStyle = fighter.color;
+        ctx.fillRect(centerX - 14, fighter.y + 25, 28, 31);
+
+        // Kepala dan wajah
+        ctx.fillStyle = fighter.dark;
+        ctx.beginPath();
+        ctx.arc(centerX, headY, 15, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = "#f3d9bd";
+        ctx.fillRect(centerX - 11, headY - 1, 22, 8);
+
+        ctx.fillStyle = "#151827";
+        ctx.fillRect(centerX + fighter.facing * 4 - 2, headY + 1, 4, 3);
+
+        // Ikat kepala dan ekornya
+        ctx.fillStyle = fighter.color;
+        ctx.fillRect(centerX - 17, headY - 7, 34, 5);
+
+        ctx.beginPath();
+        ctx.moveTo(centerX - fighter.facing * 16, headY - 5);
+        ctx.lineTo(
+          centerX - fighter.facing * 31,
+          headY + 1 + Math.sin(now / 110 + index) * 3
+        );
+        ctx.lineTo(centerX - fighter.facing * 15, headY + 1);
+        ctx.fill();
+
+        // Lengan serang
+        const armLength = fighter.attackTimer > 0 ? 34 : 20;
+        const armY = fighter.attackTimer > 0 ? fighter.y + 36 : fighter.y + 39;
+
+        ctx.strokeStyle = fighter.dark;
+        ctx.lineWidth = 8;
+        ctx.beginPath();
+        ctx.moveTo(centerX, fighter.y + 32);
+        ctx.lineTo(centerX + fighter.facing * armLength, armY);
+        ctx.stroke();
+
+        ctx.fillStyle = "#f3d9bd";
+        ctx.beginPath();
+        ctx.arc(centerX + fighter.facing * armLength, armY, 5, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Tanda serang
+        if (fighter.attackTimer > 0) {
+          ctx.strokeStyle = "#fff3a8";
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.arc(
+            centerX + fighter.facing * 48,
+            fighter.y + 37,
+            17,
+            -0.8,
+            0.8
+          );
+          ctx.stroke();
+        }
+
+        ctx.restore();
+      }
+
+      function drawWinnerMessage() {
+        if (!roundOver) return;
+
+        const winner = fighters.find(fighter => fighter.health > 0);
+        const winnerName = winner === fighters[0] ? "NINJA MERAH MENANG!" : "NINJA BIRU MENANG!";
+
+        ctx.fillStyle = "#090c14bb";
+        ctx.fillRect(0, 0, width, height);
+
+        ctx.fillStyle = "#fff";
+        ctx.textAlign = "center";
+        ctx.font = `700 ${Math.max(22, width * 0.05)}px system-ui`;
+        ctx.fillText(winnerName, width / 2, height * 0.46);
+
+        ctx.font = `500 ${Math.max(14, width * 0.022)}px system-ui`;
+        ctx.fillText("Tekan Ulangi untuk bermain lagi", width / 2, height * 0.56);
+      }
+
+      function draw() {
+        drawBackground();
+        fighters.forEach(drawFighter);
+        drawWinnerMessage();
+      }
+
+      function gameLoop(timestamp) {
+        const dt = Math.min((timestamp - (lastTime || timestamp)) / 1000, 0.033);
+        lastTime = timestamp;
+
+        update(dt);
+        draw();
+
+        requestAnimationFrame(gameLoop);
+      }
+
+      window.addEventListener("keydown", event => {
+        const key = event.key.toLowerCase();
+
+        if (["arrowleft", "arrowright", "arrowup", " "].includes(key)) {
+          event.preventDefault();
+        }
+
+        keys.add(key);
+      });
+
+      window.addEventListener("keyup", event => {
+        keys.delete(event.key.toLowerCase());
+      });
+
+      window.addEventListener("blur", () => {
+        keys.clear();
+        touchActions.forEach(actions => actions.clear());
+        document.querySelectorAll(".control").forEach(button => {
+          button.classList.remove("pressed");
+        });
+      });
+
+      document.querySelectorAll(".control").forEach(button => {
+        const player = Number(button.dataset.player);
+        const action = button.dataset.action;
+
+        function release(event) {
+          touchActions[player].delete(action);
+          button.classList.remove("pressed");
+          if (event) event.preventDefault();
+        }
+
+        button.addEventListener("pointerdown", event => {
+          event.preventDefault();
+          touchActions[player].add(action);
+          button.classList.add("pressed");
+          button.setPointerCapture(event.pointerId);
+        });
+
+        button.addEventListener("pointerup", release);
+        button.addEventListener("pointercancel", release);
+        button.addEventListener("lostpointercapture", release);
+      });
+
+      document.querySelector("#restart").addEventListener("click", resetRound);
+      window.addEventListener("resize", resizeCanvas);
+
+      fighters = createFighters();
+      resizeCanvas();
+      updateHud();
+      requestAnimationFrame(gameLoop);
+    })();
+  </script>
+</body>
+</html>
